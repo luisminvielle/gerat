@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>GERÄT — Cajas de Seguridad (Demo)</title>
+    <link href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/open-iconic@1.1.1/font/css/open-iconic-bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.4/dist/Chart.min.js"></script>
+    <style>
+        :root {
+            --base03:  #002b36;
+            --base02:  #073642;
+            --base01:  #586e75;
+            --base00:  #657b83;
+            --base0:   #839496;
+            --base1:   #93a1a3;
+            --base2:   #eee8d5;
+            --base3:   #fdf6e3;
+            --yellow:  #b58900;
+            --orange:  #cb4b16;
+            --red:     #dc322f;
+            --magenta: #d33682;
+            --violet:  #6c71c4;
+            --blue:    #268bd2;
+            --cyan:    #2aa198;
+            --green:   #859900;
+        }
+        body {
+            background-color: var(--base03);
+            color: var(--base0);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding-bottom: 30px;
+        }
+        .navbar { background-color: var(--base02) !important; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .navbar-brand { color: var(--base2) !important; font-weight: 700; letter-spacing: 2px; }
+        .navbar-text { color: var(--base01) !important; font-size: 0.85rem; }
+        a { color: var(--base0) !important; }
+        a:hover { color: var(--base2) !important; text-decoration: none; }
+
+        .dashboard {
+            background-color: var(--base02);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .dashboard-title {
+            background-color: #224D58;
+            padding: 10px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .dashboard-title h3 { margin: 0; font-size: 1.1rem; color: var(--base1); }
+        .dashboard-body { padding: 16px; }
+
+        #dashboardContainer > .row > div { margin-top: 16px; }
+
+        .praffen-item {
+            background-color: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .praffen-item:hover { background-color: rgba(255,255,255,0.08); }
+        .praffen-item.active { background-color: rgba(255,255,255,0.15); border-color: var(--blue); }
+        .praffen-item.alarm { background-color: rgba(220,50,47,0.3); border-color: var(--red); animation: pulse-alarm 1.5s infinite; }
+
+        @keyframes pulse-alarm {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(220,50,47,0); }
+            50% { box-shadow: 0 0 12px 2px rgba(220,50,47,0.4); }
+        }
+
+        .status-icons span { margin-left: 8px; font-size: 1.1rem; }
+        .icon-locked { color: darkseagreen; }
+        .icon-unlocked { color: coral; }
+        .icon-connected { color: bisque; }
+        .icon-disconnected { color: crimson; }
+        .icon-opening { color: aqua; }
+
+        .badge-stats {
+            background-color: rgba(255,255,255,0.12);
+            color: var(--base0);
+            font-size: 0.75rem;
+            padding: 3px 8px;
+            border-radius: 10px;
+            margin-left: 8px;
+        }
+
+        #detailPanel { display: none; }
+        #detailPanel.show { display: block; }
+        .detail-status {
+            text-align: center;
+            padding: 20px 0;
+        }
+        .detail-status .oi { font-size: 48px; display: block; margin-bottom: 8px; }
+        .detail-status p { margin: 0; font-size: 0.9rem; color: var(--base01); }
+
+        .btn-open {
+            background-color: var(--green);
+            color: var(--base3) !important;
+            border: none;
+            font-weight: 600;
+            padding: 8px 24px;
+        }
+        .btn-open:hover { background-color: #6d7d00; }
+
+        .history-table { width: 100%; }
+        .history-table tr { border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .history-table td, .history-table th {
+            padding: 8px 12px;
+            font-size: 0.9rem;
+        }
+        .history-table th { color: var(--base0); font-weight: 600; }
+        .history-table td { color: var(--base01); }
+
+        #chartContainer { padding: 8px; }
+
+        .toast-notification {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            background-color: var(--blue);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            z-index: 9999;
+            opacity: 0;
+            transform: translateX(100px);
+            transition: all 0.4s ease;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+        .toast-notification.show { opacity: 1; transform: translateX(0); }
+        .toast-notification.alarm { background-color: var(--red); }
+
+        .demo-banner {
+            background: linear-gradient(135deg, var(--violet), var(--blue));
+            color: white;
+            text-align: center;
+            padding: 8px 10px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .demo-banner span { opacity: 0.8; }
+        .demo-banner .subtitle { display: block; font-size: 0.78rem; opacity: 0.7; margin-top: 2px; }
+        .demo-banner .credit { font-size: 0.75rem; opacity: 0.6; }
+        .demo-banner .credit a { color: white !important; text-decoration: underline; }
+
+        .arch-section {
+            background-color: var(--base02);
+            border-radius: 12px;
+            padding: 24px;
+            margin-top: 16px;
+        }
+        .arch-section h4 { color: var(--base1); margin-bottom: 16px; }
+        .arch-box {
+            background-color: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            margin-bottom: 12px;
+        }
+        .arch-box h5 { color: var(--cyan); font-size: 0.95rem; margin-bottom: 8px; }
+        .arch-box p { color: var(--base01); font-size: 0.8rem; margin: 0; }
+        .arch-arrow {
+            text-align: center;
+            color: var(--base01);
+            font-size: 1.5rem;
+            padding: 4px 0;
+        }
+
+        .sim-controls {
+            background-color: rgba(255,255,255,0.03);
+            border: 1px dashed rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-top: 12px;
+        }
+        .sim-controls label { font-size: 0.8rem; color: var(--base01); margin-bottom: 4px; }
+        .sim-btn {
+            font-size: 0.8rem;
+            padding: 4px 12px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.05);
+            color: var(--base0);
+            cursor: pointer;
+            margin: 2px;
+            transition: all 0.15s;
+        }
+        .sim-btn:hover { background: rgba(255,255,255,0.1); }
+
+        /* Language toggle */
+        .lang-toggle {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(255,255,255,0.08);
+            border-radius: 20px;
+            padding: 2px;
+            margin-right: 12px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .lang-toggle span {
+            padding: 3px 10px;
+            border-radius: 18px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--base01);
+            transition: all 0.2s;
+        }
+        .lang-toggle span.active {
+            background: var(--blue);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="demo-banner" id="demoBanner"></div>
+
+    <nav class="navbar navbar-expand-md">
+        <a class="navbar-brand" href="#">GERÄT</a>
+        <div class="ml-auto d-flex align-items-center">
+            <div class="lang-toggle" id="langToggle" onclick="toggleLang()">
+                <span id="langES">ES</span>
+                <span id="langEN" class="active">EN</span>
+            </div>
+            <span class="navbar-text">
+                <span class="oi oi-person mr-1"></span> operador@gerat
+            </span>
+        </div>
+    </nav>
+
+    <div id="toast" class="toast-notification"></div>
+
+    <div class="container-fluid" id="dashboardContainer">
+        <div class="row">
+            <div class="col-12 col-md-6">
+                <div class="dashboard">
+                    <div class="dashboard-title">
+                        <h3 id="titleRequests"></h3>
+                        <a href="#" id="stats-home" title="Home"><span class="oi oi-home"></span></a>
+                    </div>
+                    <div class="dashboard-body">
+                        <div id="chartContainer">
+                            <canvas id="canvas"></canvas>
+                        </div>
+                        <div id="detailPanel">
+                            <div class="row">
+                                <div class="col-6 detail-status" id="detailDoor"></div>
+                                <div class="col-6 detail-status" id="detailConnection"></div>
+                            </div>
+                            <div class="text-center mt-2">
+                                <button class="btn btn-open" id="btnOpen"><span class="oi oi-command"></span> <span id="btnOpenText"></span></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sim-controls">
+                    <label><span class="oi oi-wrench mr-1"></span> <span id="simLabel"></span></label>
+                    <div class="mt-1">
+                        <button class="sim-btn" id="simBtnRequest" onclick="simRequestRandom()"></button>
+                        <button class="sim-btn" id="simBtnDoor" onclick="simToggleDoor()"></button>
+                        <button class="sim-btn" id="simBtnDisconnect" onclick="simDisconnect()"></button>
+                        <button class="sim-btn" id="simBtnAlarm" onclick="simAlarm()"></button>
+                        <button class="sim-btn" id="simBtnReconnect" onclick="simReconnectAll()"></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="dashboard">
+                    <div class="dashboard-title">
+                        <h3 id="titlePraffenList"></h3>
+                        <span style="font-size:0.8rem; color:var(--base01);" id="praffenCount"></span>
+                    </div>
+                    <div class="dashboard-body" id="praffenList"></div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="dashboard">
+                    <div class="dashboard-title">
+                        <h3 id="titleHistory"></h3>
+                        <a href="#" id="history-more" title="More"><span class="oi oi-chevron-bottom"></span></a>
+                    </div>
+                    <div class="dashboard-body">
+                        <table class="history-table">
+                            <tbody id="historyBody"></tbody>
+                        </table>
+                        <p id="historyEmpty" class="text-center mt-3" style="color:var(--base01); font-size:0.85rem; display:none;"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="arch-section" id="archSection"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // =============================================
+    // I18N
+    // =============================================
+    let lang = "en";
+
+    const i18n = {
+        es: {
+            demoBanner: 'GERÄT — Un proyecto IoT inspirado en una novela de Thomas Pynchon <span class="subtitle">Esta es una simulación de cómo se veía el dashboard de Gerät para un cliente que protegía sus cajas fuertes con nuestros dispositivos IoT. Durante casi una década, Gerät protegió ~30 comercios y prácticamente eliminó los robos. La empresa cliente logró negociar primas de seguro significativamente más bajas.</span> <span class="credit"><a href="https://github.com/luisminvielle">Luis Minvielle</a> y un equipo de ingenieros maravillosos e incansables · 2016–2025</span>',
+            requests: "Solicitudes",
+            lastWeek: "última semana",
+            openBtn: "Abrir",
+            simControls: "Controles de simulación",
+            simRequest: "Simular solicitud",
+            simDoor: "Abrir/cerrar puerta",
+            simDisconnect: "Desconectar",
+            simAlarm: "Simular alarma",
+            simReconnect: "Reconectar todos",
+            praffenListTitle: "Lista de Praffen",
+            devices: "dispositivos",
+            historyTitle: "Historial de solicitudes de apertura",
+            noRecent: "Sin solicitudes recientes",
+            opened: "Abierto",
+            closed: "Cerrado",
+            connected: "Conectado",
+            disconnected: "Desconectado",
+            opening: "Abriendo...",
+            chartLabel: "Solicitudes de apertura",
+            today: "Hoy",
+            days: ["L", "M", "X", "J", "V", "S", "D"],
+            toastRequest: (name) => `${name} quiere abrir la caja fuerte.`,
+            toastOpening: (name) => `Abriendo ${name}...`,
+            toastClosed: (name) => `${name} cerrado.`,
+            toastDisconnected: (name) => `${name} desconectado.`,
+            toastReconnected: (name) => `${name} reconectado.`,
+            toastAlarm: (name) => `${name} ha estado abierto por 3 minutos`,
+            toastReconnectAll: "Todos los dispositivos reconectados.",
+            badgeTitle: (oc, rc) => `${oc} aperturas / ${rc} solicitudes (7 días)`,
+            archTitle: "Arquitectura del Sistema",
+            archArduino: "Arduino (Praffen)",
+            archArduinoDesc: "ATmega328 + ENC28J60 Ethernet<br>Relay, buzzer, sensor de puerta, botón<br>Polling HTTP GET cada 5s",
+            archInternet: "Internet",
+            archInternetDesc: "Cada caja conectada por Ethernet<br>a la red local del establecimiento",
+            archServer: "Servidor (Heroku)",
+            archServerDesc: "Node.js + Express<br>Socket.io (tiempo real)<br>Passport.js (autenticación)",
+            archDB: "MongoDB Atlas",
+            archDBDesc: "Colecciones: Locks, Openings,<br>Requests, Users",
+            archDashboard: "Dashboard Web",
+            archDashboardDesc: "Bootstrap 4 (Solarized dark)<br>Chart.js, Socket.io client<br>Notificaciones con sonido",
+            archOperator: "Operador",
+            archOperatorDesc: "Monitoreo en tiempo real<br>Apertura remota, historial,<br>exportación CSV",
+            flowTitle: "Flujo de comunicación",
+            flow1: "El Arduino envía su estado cada 5s vía HTTP GET a <code>/praffen/status?id=...&amp;openedDoor=...&amp;relay=...&amp;request=...</code>",
+            flow2: "El servidor responde con comandos: <code>&lt;&lt;&lt;openDoor:0,op:none,param:none,&gt;&gt;&gt;</code>",
+            flow3: "El servidor emite actualizaciones a los dashboards conectados vía Socket.io en tiempo real",
+            flow4: "Si alguien presiona el botón físico, el servidor lo registra y notifica a todos los operadores",
+            flow5: 'Si el operador pulsa "Abrir", el servidor guarda el comando hasta que el Arduino haga su próximo poll',
+            stackTitle: "Stack tecnológico",
+            stackBackend: "Backend",
+            stackFrontend: "Frontend",
+            stackHardware: "Hardware",
+            stackInfra: "Infra",
+        },
+        en: {
+            demoBanner: 'GERÄT — An IoT project based on a Thomas Pynchon novel <span class="subtitle">This is a simulation of how the Gerät dashboard looked for a client who was protecting their safe boxes with our custom IoT devices. For almost a decade, Gerät protected ~30 stores and virtually eliminated theft. The client company went on to negotiate significantly lower insurance premiums.</span> <span class="credit"><a href="https://github.com/luisminvielle">Luis Minvielle</a> and a team of wonderful, hard-working engineers · 2016–2025</span>',
+            requests: "Requests",
+            lastWeek: "last week",
+            openBtn: "Open",
+            simControls: "Simulation Controls",
+            simRequest: "Simulate request",
+            simDoor: "Open/close door",
+            simDisconnect: "Disconnect",
+            simAlarm: "Simulate alarm",
+            simReconnect: "Reconnect all",
+            praffenListTitle: "Praffen List",
+            devices: "devices",
+            historyTitle: "Opening Request History",
+            noRecent: "No recent requests",
+            opened: "Open",
+            closed: "Closed",
+            connected: "Connected",
+            disconnected: "Disconnected",
+            opening: "Opening...",
+            chartLabel: "Opening requests",
+            today: "Today",
+            days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+            toastRequest: (name) => `${name} wants to open the safe deposit box.`,
+            toastOpening: (name) => `Opening ${name}...`,
+            toastClosed: (name) => `${name} closed.`,
+            toastDisconnected: (name) => `${name} disconnected.`,
+            toastReconnected: (name) => `${name} reconnected.`,
+            toastAlarm: (name) => `${name} has been open for 3 minutes`,
+            toastReconnectAll: "All devices reconnected.",
+            badgeTitle: (oc, rc) => `${oc} openings / ${rc} requests (7 days)`,
+            archTitle: "System Architecture",
+            archArduino: "Arduino (Praffen)",
+            archArduinoDesc: "ATmega328 + ENC28J60 Ethernet<br>Relay, buzzer, door sensor, button<br>HTTP GET polling every 5s",
+            archInternet: "Internet",
+            archInternetDesc: "Each box connected via Ethernet<br>to the local network on-site",
+            archServer: "Server (Heroku)",
+            archServerDesc: "Node.js + Express<br>Socket.io (real-time)<br>Passport.js (auth)",
+            archDB: "MongoDB Atlas",
+            archDBDesc: "Collections: Locks, Openings,<br>Requests, Users",
+            archDashboard: "Web Dashboard",
+            archDashboardDesc: "Bootstrap 4 (Solarized dark)<br>Chart.js, Socket.io client<br>Sound notifications",
+            archOperator: "Operator",
+            archOperatorDesc: "Real-time monitoring<br>Remote unlock, history,<br>CSV export",
+            flowTitle: "Communication Flow",
+            flow1: "The Arduino sends its state every 5s via HTTP GET to <code>/praffen/status?id=...&amp;openedDoor=...&amp;relay=...&amp;request=...</code>",
+            flow2: "The server responds with commands: <code>&lt;&lt;&lt;openDoor:0,op:none,param:none,&gt;&gt;&gt;</code>",
+            flow3: "The server pushes updates to connected dashboards via Socket.io in real time",
+            flow4: "If someone presses the physical button, the server logs it and notifies all operators",
+            flow5: 'If the operator clicks "Open", the server stores the command until the Arduino\'s next poll',
+            stackTitle: "Tech Stack",
+            stackBackend: "Backend",
+            stackFrontend: "Frontend",
+            stackHardware: "Hardware",
+            stackInfra: "Infra",
+        }
+    };
+
+    function t(key) { return i18n[lang][key]; }
+
+    function toggleLang() {
+        lang = lang === "es" ? "en" : "es";
+        document.getElementById("langES").className = lang === "es" ? "active" : "";
+        document.getElementById("langEN").className = lang === "en" ? "active" : "";
+        document.documentElement.lang = lang;
+        applyLang();
+    }
+
+    function applyLang() {
+        document.getElementById("demoBanner").innerHTML = t("demoBanner");
+
+        // Requests title
+        const subtitle = selectedID ? `: <b>${praffenData[selectedID].name}</b>` : `: <small>${t("lastWeek")}</small>`;
+        document.getElementById("titleRequests").innerHTML = t("requests") + " " + subtitle;
+
+        document.getElementById("btnOpenText").textContent = t("openBtn");
+        document.getElementById("simLabel").textContent = t("simControls");
+        document.getElementById("simBtnRequest").textContent = t("simRequest");
+        document.getElementById("simBtnDoor").textContent = t("simDoor");
+        document.getElementById("simBtnDisconnect").textContent = t("simDisconnect");
+        document.getElementById("simBtnAlarm").textContent = t("simAlarm");
+        document.getElementById("simBtnReconnect").textContent = t("simReconnect");
+        document.getElementById("titlePraffenList").textContent = t("praffenListTitle");
+        document.getElementById("titleHistory").textContent = t("historyTitle");
+        document.getElementById("historyEmpty").textContent = t("noRecent");
+
+        // Rebuild chart labels
+        rebuildChartLabels();
+
+        // Re-render dynamic content
+        renderPraffenList();
+        renderHistory();
+        renderArchitecture();
+        if (selectedID) selectPraffen(selectedID);
+    }
+
+    function renderArchitecture() {
+        document.getElementById("archSection").innerHTML = `
+            <h4>${t("archTitle")}</h4>
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="arch-box">
+                        <h5><span class="oi oi-bolt mr-1"></span> ${t("archArduino")}</h5>
+                        <p>${t("archArduinoDesc")}</p>
+                    </div>
+                    <div class="arch-arrow">↕</div>
+                    <div class="arch-box">
+                        <h5><span class="oi oi-globe mr-1"></span> ${t("archInternet")}</h5>
+                        <p>${t("archInternetDesc")}</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="arch-box">
+                        <h5><span class="oi oi-cloud mr-1"></span> ${t("archServer")}</h5>
+                        <p>${t("archServerDesc")}</p>
+                    </div>
+                    <div class="arch-arrow">↕</div>
+                    <div class="arch-box">
+                        <h5><span class="oi oi-hard-drive mr-1"></span> ${t("archDB")}</h5>
+                        <p>${t("archDBDesc")}</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="arch-box">
+                        <h5><span class="oi oi-monitor mr-1"></span> ${t("archDashboard")}</h5>
+                        <p>${t("archDashboardDesc")}</p>
+                    </div>
+                    <div class="arch-arrow">↕</div>
+                    <div class="arch-box">
+                        <h5><span class="oi oi-people mr-1"></span> ${t("archOperator")}</h5>
+                        <p>${t("archOperatorDesc")}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-3" style="padding: 16px; background: rgba(255,255,255,0.03); border-radius: 8px;">
+                <h5 style="color: var(--cyan); font-size: 0.95rem;">${t("flowTitle")}</h5>
+                <p style="color: var(--base01); font-size: 0.85rem; margin: 0; line-height: 1.8;">
+                    <strong style="color:var(--base0);">1.</strong> ${t("flow1")}<br>
+                    <strong style="color:var(--base0);">2.</strong> ${t("flow2")}<br>
+                    <strong style="color:var(--base0);">3.</strong> ${t("flow3")}<br>
+                    <strong style="color:var(--base0);">4.</strong> ${t("flow4")}<br>
+                    <strong style="color:var(--base0);">5.</strong> ${t("flow5")}
+                </p>
+            </div>
+            <div class="mt-3" style="padding: 16px; background: rgba(255,255,255,0.03); border-radius: 8px;">
+                <h5 style="color: var(--cyan); font-size: 0.95rem;">${t("stackTitle")}</h5>
+                <div class="row mt-2">
+                    <div class="col-6 col-md-3 mb-2">
+                        <div style="color:var(--base0); font-size:0.8rem; font-weight:600;">${t("stackBackend")}</div>
+                        <div style="color:var(--base01); font-size:0.8rem;">Node.js, Express 4, Mongoose 5, Socket.io 2, Passport.js, EJS</div>
+                    </div>
+                    <div class="col-6 col-md-3 mb-2">
+                        <div style="color:var(--base0); font-size:0.8rem; font-weight:600;">${t("stackFrontend")}</div>
+                        <div style="color:var(--base01); font-size:0.8rem;">Bootstrap 4 (Solarized), jQuery, Chart.js, Moment.js</div>
+                    </div>
+                    <div class="col-6 col-md-3 mb-2">
+                        <div style="color:var(--base0); font-size:0.8rem; font-weight:600;">${t("stackHardware")}</div>
+                        <div style="color:var(--base01); font-size:0.8rem;">ATmega328, ENC28J60 Ethernet, ${lang === "es" ? "Relé, Buzzer, Sensor magnético" : "Relay, Buzzer, Magnetic sensor"}</div>
+                    </div>
+                    <div class="col-6 col-md-3 mb-2">
+                        <div style="color:var(--base0); font-size:0.8rem; font-weight:600;">${t("stackInfra")}</div>
+                        <div style="color:var(--base01); font-size:0.8rem;">Heroku (hosting), MongoDB Atlas (DB), Docker (dev)</div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // =============================================
+    // SIMULATED DATA
+    // =============================================
+    const LOCATIONS = [
+        { id: "PR9",    name: "Filo" },
+        { id: "PRT07",  name: "Ushuaia" },
+        { id: "PRT09",  name: "Condarco" },
+        { id: "PRT04",  name: "San Miguel" },
+        { id: "PR12",   name: "Flores" },
+        { id: "PRT08",  name: "Río de Janeiro" },
+        { id: "PRT05",  name: "Pueyrredón" },
+        { id: "PR11",   name: "Condarco 2" },
+        { id: "PRT10",  name: "Plaza Italia" },
+        { id: "PRT01",  name: "Lomas Comercial" },
+        { id: "PRT12",  name: "Lomas Comercial 2" },
+        { id: "PRT07b", name: "Lanús" },
+        { id: "PRU19",  name: "Calle 12 y 60" },
+        { id: "PRT17",  name: "Calle 12 y 55" },
+        { id: "PRU15",  name: "Calle 7" },
+        { id: "PRT11",  name: "Santa Fe" },
+        { id: "PRT22",  name: "Calle 8 y 46" },
+        { id: "PRT13",  name: "BGH" },
+        { id: "PRT14",  name: "Cuenca" },
+        { id: "PRU21",  name: "Caballito" },
+        { id: "PRT20",  name: "Quilmes P." },
+        { id: "PRT16",  name: "Triunvirato" }
+    ];
+
+    let praffenData = {};
+    let requestHistory = [];
+    let openingCount = {};
+    let requestCount = {};
+    let selectedID = null;
+    let showAllHistory = false;
+
+    function initData() {
+        LOCATIONS.forEach(loc => {
+            praffenData[loc.id] = {
+                id: loc.id,
+                name: loc.name,
+                openedDoor: Math.random() < 0.15,
+                relay: false,
+                disconnected: Math.random() < 0.1,
+                alarm: false
+            };
+            openingCount[loc.id] = Math.floor(Math.random() * 20);
+            requestCount[loc.id] = Math.floor(Math.random() * 15);
+        });
+
+        const now = Date.now();
+        for (let i = 0; i < 30; i++) {
+            const loc = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
+            requestHistory.push({
+                id: loc.id,
+                timestamp: now - Math.floor(Math.random() * 7 * 24 * 60 * 60 * 1000)
+            });
+        }
+        requestHistory.sort((a, b) => b.timestamp - a.timestamp);
+    }
+
+    // =============================================
+    // RENDERING
+    // =============================================
+    function renderPraffenList() {
+        const list = document.getElementById("praffenList");
+        const sorted = Object.values(praffenData).sort((a, b) =>
+            a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+        );
+
+        let html = "";
+        sorted.forEach(p => {
+            const isSelected = p.id === selectedID;
+            const doorIcon = p.disconnected || p.relay ? "" :
+                (p.openedDoor ?
+                    '<span class="oi oi-lock-unlocked icon-unlocked"></span>' :
+                    '<span class="oi oi-lock-locked icon-locked"></span>');
+            const connIcon = p.disconnected ?
+                '<span class="oi oi-ban icon-disconnected"></span>' :
+                (p.relay ?
+                    '<span class="oi oi-loop-circular icon-opening"></span>' :
+                    '<span class="oi oi-flash icon-connected"></span>');
+
+            const oc = openingCount[p.id] || 0;
+            const rc = requestCount[p.id] || 0;
+            const badge = (oc || rc) ?
+                `<span class="badge-stats" title="${t('badgeTitle')(oc, rc)}">${oc}/${rc}</span>` : "";
+
+            html += `<div class="praffen-item ${isSelected ? 'active' : ''} ${p.alarm ? 'alarm' : ''}" data-id="${p.id}" onclick="selectPraffen('${p.id}')">
+                <span>${p.name} ${badge}</span>
+                <div class="status-icons">${doorIcon}${connIcon}</div>
+            </div>`;
+        });
+        list.innerHTML = html;
+        document.getElementById("praffenCount").textContent = sorted.length + " " + t("devices");
+    }
+
+    function selectPraffen(id) {
+        selectedID = id;
+        const p = praffenData[id];
+
+        document.getElementById("detailPanel").classList.add("show");
+        document.getElementById("titleRequests").innerHTML = `${t("requests")} : <b>${p.name}</b>`;
+
+        let doorHtml = "";
+        if (!p.disconnected && !p.relay) {
+            doorHtml = `<span class="oi ${p.openedDoor ? 'oi-lock-unlocked icon-unlocked' : 'oi-lock-locked icon-locked'}"></span>
+                        <p>${p.openedDoor ? t('opened') : t('closed')}</p>`;
+        }
+        document.getElementById("detailDoor").innerHTML = doorHtml;
+
+        const connHtml = `<span class="oi ${p.disconnected ? 'oi-ban icon-disconnected' : (p.relay ? 'oi-loop-circular icon-opening' : 'oi-flash icon-connected')}"></span>
+                          <p>${p.disconnected ? t('disconnected') : (p.relay ? t('opening') : t('connected'))}</p>`;
+        document.getElementById("detailConnection").innerHTML = connHtml;
+
+        plotRequests(id);
+        renderPraffenList();
+    }
+
+    function renderHistory() {
+        const body = document.getElementById("historyBody");
+        const limit = showAllHistory ? requestHistory.length : 6;
+        const empty = document.getElementById("historyEmpty");
+
+        if (requestHistory.length === 0) {
+            body.innerHTML = "";
+            empty.style.display = "block";
+            return;
+        }
+        empty.style.display = "none";
+
+        const locale = lang === "es" ? "es-AR" : "en-US";
+        let html = "";
+        for (let i = 0; i < Math.min(limit, requestHistory.length); i++) {
+            const r = requestHistory[i];
+            const name = praffenData[r.id] ? praffenData[r.id].name : r.id;
+            const date = new Date(r.timestamp);
+            const dateStr = date.toLocaleDateString(locale, { day: "numeric", month: "numeric", year: "2-digit" }) +
+                " " + date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+            html += `<tr><th>${name}</th><td>${dateStr}</td></tr>`;
+        }
+        body.innerHTML = html;
+    }
+
+    // =============================================
+    // CHART
+    // =============================================
+    let myChart;
+
+    function initChart() {
+        const ctx = document.getElementById("canvas").getContext("2d");
+        myChart = new Chart(ctx, {
+            type: "bar",
+            data: {
+                labels: buildChartLabels(),
+                datasets: [{
+                    label: t("chartLabel"),
+                    backgroundColor: "rgba(54, 162, 235, 0.5)",
+                    borderColor: "rgb(54, 162, 235)",
+                    borderWidth: 1,
+                    data: [0, 0, 0, 0, 0, 0, 0]
+                }]
+            },
+            options: {
+                responsive: true,
+                legend: { display: false },
+                scales: {
+                    xAxes: [{
+                        gridLines: { display: true, color: "rgba(255,255,255,0.1)" },
+                        ticks: { fontColor: "rgba(255,255,255,0.5)" }
+                    }],
+                    yAxes: [{
+                        gridLines: { display: true, color: "rgba(255,255,255,0.1)", zeroLineColor: "rgba(255,255,255,0.2)" },
+                        ticks: { fontColor: "rgba(255,255,255,0.5)", beginAtZero: true }
+                    }]
+                }
+            }
+        });
+    }
+
+    function buildChartLabels() {
+        const days = t("days");
+        const todayIdx = (new Date().getDay() + 6) % 7;
+        const labels = [];
+        for (let i = 0; i < 7; i++) {
+            const idx = (todayIdx + i + 1) % 7;
+            labels.push(i === 6 ? t("today") : days[idx]);
+        }
+        return labels;
+    }
+
+    function rebuildChartLabels() {
+        if (!myChart) return;
+        myChart.data.labels = buildChartLabels();
+        myChart.data.datasets[0].label = t("chartLabel");
+        myChart.update();
+    }
+
+    function plotRequests(filterId) {
+        const data = [0, 0, 0, 0, 0, 0, 0];
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+        requestHistory.forEach(r => {
+            if (filterId && r.id !== filterId) return;
+            const daysAgo = Math.floor((startOfToday - r.timestamp) / (24 * 60 * 60 * 1000));
+            if (daysAgo >= 0 && daysAgo < 7) {
+                data[6 - daysAgo]++;
+            } else if (daysAgo < 0) {
+                data[6]++;
+            }
+        });
+
+        myChart.data.datasets[0].data = data;
+        myChart.update();
+    }
+
+    // =============================================
+    // SIMULATION
+    // =============================================
+    function showToast(message, isAlarm) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.className = "toast-notification show" + (isAlarm ? " alarm" : "");
+        setTimeout(() => { toast.className = "toast-notification"; }, 3500);
+    }
+
+    function simRequestRandom() {
+        const loc = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
+        const p = praffenData[loc.id];
+        if (p.disconnected) p.disconnected = false;
+
+        requestHistory.unshift({ id: loc.id, timestamp: Date.now() });
+        requestCount[loc.id] = (requestCount[loc.id] || 0) + 1;
+
+        showToast(t("toastRequest")(p.name), false);
+        renderPraffenList();
+        renderHistory();
+        if (selectedID) plotRequests(selectedID);
+        else plotRequests();
+    }
+
+    function simToggleDoor() {
+        const id = selectedID || LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)].id;
+        const p = praffenData[id];
+        if (p.disconnected) return;
+
+        if (!p.openedDoor) {
+            p.relay = true;
+            renderPraffenList();
+            if (selectedID === id) selectPraffen(id);
+            showToast(t("toastOpening")(p.name), false);
+
+            setTimeout(() => {
+                p.relay = false;
+                p.openedDoor = true;
+                openingCount[id] = (openingCount[id] || 0) + 1;
+                renderPraffenList();
+                if (selectedID === id) selectPraffen(id);
+            }, 1500);
+        } else {
+            p.openedDoor = false;
+            p.alarm = false;
+            renderPraffenList();
+            if (selectedID === id) selectPraffen(id);
+            showToast(t("toastClosed")(p.name), false);
+        }
+    }
+
+    function simDisconnect() {
+        const id = selectedID || LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)].id;
+        const p = praffenData[id];
+        p.disconnected = !p.disconnected;
+        p.alarm = false;
+        renderPraffenList();
+        if (selectedID === id) selectPraffen(id);
+        showToast(p.disconnected ? t("toastDisconnected")(p.name) : t("toastReconnected")(p.name), p.disconnected);
+    }
+
+    function simAlarm() {
+        const id = selectedID || LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)].id;
+        const p = praffenData[id];
+        p.openedDoor = true;
+        p.alarm = true;
+        p.disconnected = false;
+        p.relay = false;
+        renderPraffenList();
+        if (selectedID === id) selectPraffen(id);
+        showToast(t("toastAlarm")(p.name), true);
+    }
+
+    function simReconnectAll() {
+        Object.values(praffenData).forEach(p => {
+            p.disconnected = false;
+            p.alarm = false;
+        });
+        renderPraffenList();
+        if (selectedID) selectPraffen(selectedID);
+        showToast(t("toastReconnectAll"), false);
+    }
+
+    // =============================================
+    // EVENT LISTENERS
+    // =============================================
+    document.getElementById("btnOpen").addEventListener("click", () => {
+        if (!selectedID) return;
+        simToggleDoor();
+    });
+
+    document.getElementById("history-more").addEventListener("click", (e) => {
+        e.preventDefault();
+        showAllHistory = !showAllHistory;
+        e.currentTarget.querySelector(".oi").className = showAllHistory ? "oi oi-chevron-top" : "oi oi-chevron-bottom";
+        renderHistory();
+    });
+
+    document.getElementById("stats-home").addEventListener("click", (e) => {
+        e.preventDefault();
+        selectedID = null;
+        document.getElementById("detailPanel").classList.remove("show");
+        document.getElementById("titleRequests").innerHTML = `${t("requests")} : <small>${t("lastWeek")}</small>`;
+        plotRequests();
+        renderPraffenList();
+    });
+
+    // =============================================
+    // INIT
+    // =============================================
+    initData();
+    initChart();
+    plotRequests();
+    applyLang();
+
+    setInterval(() => {
+        if (Math.random() < 0.3) simRequestRandom();
+    }, 8000);
+    </script>
+</body>
+</html>
